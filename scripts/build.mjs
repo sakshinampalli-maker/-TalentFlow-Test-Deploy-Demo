@@ -1,0 +1,69 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+const srcDir = path.join(rootDir, 'src');
+const distDir = path.join(rootDir, 'dist');
+
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+
+function sha256(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+function collectFiles(dir, baseDir = dir) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectFiles(full, baseDir));
+    } else if (entry.isFile()) {
+      files.push(path.relative(baseDir, full).replace(/\\/g, '/'));
+    }
+  }
+  return files.sort();
+}
+
+// Clean dist/ deterministically before copying
+fs.rmSync(distDir, { recursive: true, force: true });
+fs.mkdirSync(distDir, { recursive: true });
+
+for (const subdir of ['public', 'server', 'data']) {
+  const from = path.join(srcDir, subdir);
+  const to = path.join(distDir, subdir);
+  fs.cpSync(from, to, { recursive: true });
+}
+
+const files = collectFiles(distDir);
+const artifacts = files.map((relPath) => {
+  const fullPath = path.join(distDir, relPath);
+  const buf = fs.readFileSync(fullPath);
+  return {
+    path: relPath,
+    bytes: buf.length,
+    sha256: sha256(buf),
+  };
+});
+
+const manifest = {
+  name: pkg.name,
+  version: pkg.version,
+  license: pkg.license,
+  builtAt: new Date().toISOString(),
+  nodeVersion: process.version,
+  externalRuntimeDependencies: 0,
+  totalFiles: artifacts.length,
+  totalBytes: artifacts.reduce((acc, item) => acc + item.bytes, 0),
+  artifacts,
+};
+
+fs.writeFileSync(path.join(distDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+console.log(
+  `Built ${manifest.name} v${manifest.version} -> dist/ (${manifest.totalFiles} files, ${manifest.totalBytes} bytes, 0 external deps)`
+);

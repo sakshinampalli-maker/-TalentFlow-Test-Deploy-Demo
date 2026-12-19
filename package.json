@@ -1,0 +1,18 @@
+{
+  "name": "talentflow-recruitment-portal-demo",
+  "version": "1.0.0",
+  "description": "Self-contained simulated recruitment portal demo with zero third-party runtime dependencies, synthetic data, automated tests, and deployment-ready artifacts.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "test": "node --test tests/domain.test.js tests/api.test.js tests/build.test.js",
+    "start": "node dist/server/index.js",
+    "start:dev": "node src/server/index.js",
+    "smoke": "node scripts/smoke-live.mjs"
+  }
+}

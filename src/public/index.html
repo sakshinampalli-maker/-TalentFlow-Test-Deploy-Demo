@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TalentFlow — Recruitment Portal (Simulated Demo)</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Primary navigation">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="#1E3A8A" />
+            <path d="M9 11h14M16 11v12" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="22.5" cy="21" r="3" fill="#34D399" />
+          </svg>
+          <div>
+            <div class="brand-name">TalentFlow</div>
+            <div class="brand-sub">Recruitment Portal</div>
+          </div>
+        </div>
+
+        <nav class="nav-list" id="main-nav">
+          <button type="button" class="nav-item active" data-view="overview" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z" /></svg>
+            <span>Overview</span>
+          </button>
+          <button type="button" class="nav-item" data-view="jobs">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4Zm2 0h2V5h-2v1Zm-6 5v7h14v-7H5Z" /></svg>
+            <span>Open Roles</span>
+          </button>
+          <button type="button" class="nav-item" data-view="pipeline">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4V5Zm6 0h4v10h-4V5Zm6 0h4v6h-4V5Z" /></svg>
+            <span>Candidate Pipeline</span>
+          </button>
+          <button type="button" class="nav-item" data-view="apply">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 10c4.42 0 8 2.01 8 4.5V20H4v-1.5C4 16.01 7.58 14 12 14Z" /></svg>
+            <span>Careers Portal</span>
+          </button>
+          <button type="button" class="nav-item" data-view="reports">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 12h2v4H7v-4Zm4-5h2v9h-2v-9Zm4-3h2v12h-2V7Z" /></svg>
+            <span>Data &amp; Governance</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="sim-pill">
+            <span class="sim-dot" aria-hidden="true"></span>
+            <span>Simulated Demo</span>
+          </div>
+          <p class="sidebar-note">
+            Synthetic records only (<code>@example.test</code>). Zero external trackers, CDNs, or real personal data.
+          </p>
+        </div>
+      </aside>
+
+      <div class="content-column">
+        <header class="topbar">
+          <div class="topbar-left">
+            <h1 id="page-title" class="page-title">Overview</h1>
+            <span class="env-badge" title="All data shown is synthetic fictional demo data">
+              Synthetic Dataset · Local Production Build
+            </span>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="btn btn-secondary" id="btn-quick-apply">
+              Simulate Application
+            </button>
+            <button type="button" class="btn btn-primary" id="btn-open-new-job">
+              + Post New Role
+            </button>
+          </div>
+        </header>
+
+        <main id="main-content" class="main-content" tabindex="-1">
+          <div id="view-overview" class="view-section active" aria-labelledby="page-title"></div>
+          <div id="view-jobs" class="view-section" hidden></div>
+          <div id="view-pipeline" class="view-section" hidden></div>
+          <div id="view-apply" class="view-section" hidden></div>
+          <div id="view-reports" class="view-section" hidden></div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Candidate detail drawer -->
+    <div id="drawer-backdrop" class="backdrop" hidden></div>
+    <aside id="candidate-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawer-title" class="drawer-title">Candidate Details</h2>
+          <p id="drawer-subtitle" class="drawer-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-drawer" aria-label="Close candidate details">×</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+
+    <!-- Post New Role Modal -->
+    <div id="modal-backdrop" class="backdrop" hidden></div>
+    <div id="job-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="job-modal-title" hidden>
+      <div class="modal-header">
+        <h2 id="job-modal-title">Post New Role</h2>
+        <button type="button" class="icon-btn" id="btn-close-job-modal" aria-label="Close post role dialog">×</button>
+      </div>
+      <form id="job-form" class="modal-body" novalidate>
+        <div id="job-form-error" class="alert alert-error" hidden></div>
+        <div class="form-grid">
+          <label class="field field-span-2">
+            <span>Role Title *</span>
+            <input name="title" type="text" required maxlength="100" placeholder="e.g., Staff Backend Engineer" />
+            <small class="field-error" data-field-error="title"></small>
+          </label>
+          <label class="field">
+            <span>Department *</span>
+            <select name="department" required></select>
+            <small class="field-error" data-field-error="department"></small>
+          </label>
+          <label class="field">
+            <span>Hiring Manager *</span>
+            <input name="hiringManager" type="text" required maxlength="80" placeholder="e.g., Jordan Lee (Simulated)" />
+            <small class="field-error" data-field-error="hiringManager"></small>
+          </label>
+          <label class="field">
+            <span>Location *</span>
+            <input name="location" type="text" required maxlength="80" placeholder="e.g., Remote (EU / US)" />
+            <small class="field-error" data-field-error="location"></small>
+          </label>
+          <label class="field">
+            <span>Work Mode *</span>
+            <select name="workMode" required></select>
+            <small class="field-error" data-field-error="workMode"></small>
+          </label>
+          <label class="field">
+            <span>Employment Type *</span>
+            <select name="employmentType" required></select>
+            <small class="field-error" data-field-error="employmentType"></small>
+          </label>
+          <label class="field">
+            <span>Target Hires *</span>
+            <input name="targetHires" type="number" min="1" max="50" value="1" required />
+            <small class="field-error" data-field-error="targetHires"></small>
+          </label>
+          <label class="field">
+            <span>Salary Min (USD, simulated) *</span>
+            <input name="salaryMin" type="number" min="10000" max="1000000" step="1000" value="95000" required />
+            <small class="field-error" data-field-error="salaryMin"></small>
+          </label>
+          <label class="field">
+            <span>Salary Max (USD, simulated) *</span>
+            <input name="salaryMax" type="number" min="10000" max="1000000" step="1000" value="125000" required />
+            <small class="field-error" data-field-error="salaryMax"></small>
+          </label>
+          <label class="field field-span-2">
+            <span>Required Skills (comma-separated) *</span>
+            <input name="skills" type="text" required placeholder="Node.js, Testing, API Design, Accessibility" />
+            <small class="field-error" data-field-error="skills"></small>
+          </label>
+          <label class="field field-span-2">
+            <span>Role Description *</span>
+            <textarea name="description" rows="3" required maxlength="1200" placeholder="Describe core responsibilities and team collaboration..."></textarea>
+            <small class="field-error" data-field-error="description"></small>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-job-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-job">Publish Open Role</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Confirm Reset Modal -->
+    <div id="reset-modal" class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title" hidden>
+      <div class="modal-header">
+        <h2 id="reset-modal-title">Reset Synthetic Demo Data?</h2>
+        <button type="button" class="icon-btn" id="btn-close-reset-modal" aria-label="Close reset dialog">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text">
+          This restores the portal to its original synthetic seed baseline (6 roles, 12 candidates, 4 interviews). Any new test roles, applications, notes, or stage changes added during this demo session will be discarded.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-reset-modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset">Reset to Baseline</button>
+      </div>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

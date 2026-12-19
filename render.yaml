@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: talentflow-recruitment-portal-demo
+    runtime: node
+    plan: free
+    buildCommand: npm run build && npm run verify:bundle
+    startCommand: HOST=0.0.0.0 npm start
+    healthCheckPath: /api/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_FILE
+        value: /tmp/talentflow-demo-state.json
+      - key: ENABLE_DEMO_RESET
+        value: "true"
+      - key: ENABLE_REQUEST_LOGS
+        value: "true"
