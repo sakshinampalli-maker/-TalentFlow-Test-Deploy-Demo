@@ -41,7 +41,9 @@ const ENABLE_REQUEST_LOGS =
     ? process.env.ENABLE_REQUEST_LOGS.toLowerCase() === 'true'
     : true;
 
-const publicDir = path.join(rootDir, 'public');
+const publicDir = fs.existsSync(path.join(rootDir, 'public', 'index.html'))
+  ? path.join(rootDir, 'public')
+  : rootDir;
 const seedPath = path.join(rootDir, 'data', 'seed.json');
 
 const { server } = createTalentFlowServer({

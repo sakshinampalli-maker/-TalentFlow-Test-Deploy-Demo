@@ -1,8 +1,11 @@
+import { createLocalApiAdapter } from './local-api.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const appState = {
   activeView: 'overview',
   pipelineMode: 'board',
+  apiMode: 'unknown',
   meta: null,
   dashboard: null,
   jobs: [],
@@ -15,6 +18,8 @@ const appState = {
   preselectedApplyJobId: '',
   lastReceipt: null,
 };
+
+const localApi = createLocalApiAdapter();
 
 const VIEW_TITLES = {
   overview: 'Overview',
@@ -153,9 +158,54 @@ function defaultFutureDateInput(daysAhead = 3) {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
-/* ---------- API Layer ---------- */
+/* ---------- API Layer (Backend with Static localStorage Fallback) ---------- */
+
+function isKnownStaticHost() {
+  const host = String(window.location.hostname || '').toLowerCase();
+  return window.location.protocol === 'file:' || host.endsWith('.github.io');
+}
+
+async function resolveApiMode() {
+  if (appState.apiMode !== 'unknown') return appState.apiMode;
+  if (isKnownStaticHost()) {
+    appState.apiMode = 'static';
+    return appState.apiMode;
+  }
+  try {
+    const res = await fetch('/api/health', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const payload = await res.json();
+      if (payload && payload.service === 'talentflow-recruitment-portal-demo' && payload.status === 'ok') {
+        appState.apiMode = 'backend';
+        return appState.apiMode;
+      }
+    }
+  } catch {
+    // Fall through cleanly to browser localStorage fallback.
+  }
+  appState.apiMode = 'static';
+  return appState.apiMode;
+}
+
+function downloadTextFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { href: url, download: filename });
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 async function api(path, options = {}) {
+  await resolveApiMode();
+  if (appState.apiMode === 'static') {
+    return localApi.request(path, options);
+  }
   const headers = { ...(options.headers || {}) };
   const init = { method: options.method || 'GET', headers };
   if (options.body !== undefined) {
@@ -1398,16 +1448,52 @@ function renderReports() {
       ]),
     ]),
     el('div', { className: 'inline-actions' }, [
-      el(
-        'a',
-        { className: 'btn btn-primary', href: '/api/export/candidates.csv', download: 'talentflow-synthetic-candidates.csv' },
-        'Export Candidates CSV'
-      ),
-      el(
-        'a',
-        { className: 'btn btn-secondary', href: '/api/audit', target: '_blank', rel: 'noopener' },
-        'View Audit Log JSON'
-      ),
+      appState.apiMode === 'static'
+        ? el(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-primary',
+              onClick: async () => {
+                try {
+                  const csv = await localApi.exportCandidatesCsv();
+                  downloadTextFile('talentflow-synthetic-candidates.csv', csv, 'text/csv; charset=utf-8');
+                  showToast('Exported synthetic candidates CSV from browser storage.', 'success');
+                } catch (err) {
+                  showToast(err.message, 'error');
+                }
+              },
+            },
+            'Export Candidates CSV'
+          )
+        : el(
+            'a',
+            { className: 'btn btn-primary', href: '/api/export/candidates.csv', download: 'talentflow-synthetic-candidates.csv' },
+            'Export Candidates CSV'
+          ),
+      appState.apiMode === 'static'
+        ? el(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn-secondary',
+              onClick: async () => {
+                try {
+                  const audit = await localApi.request('/api/audit');
+                  downloadTextFile('talentflow-synthetic-audit.json', `${JSON.stringify(audit, null, 2)}\n`, 'application/json; charset=utf-8');
+                  showToast('Downloaded audit log JSON from browser storage.', 'success');
+                } catch (err) {
+                  showToast(err.message, 'error');
+                }
+              },
+            },
+            'Download Audit Log JSON'
+          )
+        : el(
+            'a',
+            { className: 'btn btn-secondary', href: '/api/audit', target: '_blank', rel: 'noopener' },
+            'View Audit Log JSON'
+          ),
       h?.enableDemoReset
         ? el(
             'button',
@@ -1599,9 +1685,23 @@ function bindGlobalEvents() {
   });
 }
 
+function updateEnvironmentBadge() {
+  const badge = document.querySelector('.env-badge');
+  if (!badge) return;
+  if (appState.apiMode === 'static') {
+    badge.textContent = 'Synthetic Dataset · Static Demo (Browser Storage)';
+    badge.title = 'Running without a backend API; demo changes persist in browser localStorage.';
+  } else {
+    badge.textContent = 'Synthetic Dataset · Local Production Build';
+    badge.title = 'All data shown is synthetic fictional demo data';
+  }
+}
+
 async function init() {
   bindGlobalEvents();
   try {
+    await resolveApiMode();
+    updateEnvironmentBadge();
     await refreshAllData();
     const hashView = window.location.hash.replace(/^#/, '');
     switchView(VIEW_TITLES[hashView] ? hashView : 'overview');

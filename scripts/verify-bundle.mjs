@@ -36,24 +36,40 @@ for (const artifact of manifest.artifacts) {
 }
 
 // 2. Verify zero external URLs / CDNs / inline styles / innerHTML in public assets
-const publicDir = path.join(distDir, 'public');
+const publicDir = fs.existsSync(path.join(distDir, 'public', 'index.html'))
+  ? path.join(distDir, 'public')
+  : distDir;
 const urlRegex = /https?:\/\/[^\s"'<>)]+/gi;
 const allowedNamespaces = new Set(['http://www.w3.org/2000/svg']);
 
-for (const fileName of fs.readdirSync(publicDir)) {
+for (const entry of fs.readdirSync(publicDir, { withFileTypes: true })) {
+  if (!entry.isFile()) continue;
+  const fileName = entry.name;
+  if (fileName === 'manifest.json' || fileName.startsWith('.')) continue;
   const fullPath = path.join(publicDir, fileName);
   const content = fs.readFileSync(fullPath, 'utf8');
   const matches = content.match(urlRegex) || [];
   for (const url of matches) {
     if (!allowedNamespaces.has(url)) {
-      errors.push(`Disallowed external URL in public/${fileName}: ${url}`);
+      errors.push(`Disallowed external URL in ${fileName}: ${url}`);
     }
   }
   if (fileName.endsWith('.js') && /\.innerHTML\s*=/.test(content)) {
-    errors.push(`Unsafe innerHTML assignment detected in public/${fileName}`);
+    errors.push(`Unsafe innerHTML assignment detected in ${fileName}`);
   }
-  if (fileName.endsWith('.html') && (/\sstyle\s*=/i.test(content) || /<style[\s>]/i.test(content))) {
-    errors.push(`Inline style detected in public/${fileName} (violates strict CSP style-src 'self')`);
+  if (fileName.endsWith('.html')) {
+    if (/\sstyle\s*=/i.test(content) || /<style[\s>]/i.test(content)) {
+      errors.push(`Inline style detected in ${fileName} (violates strict CSP style-src 'self')`);
+    }
+    if (/(?:href|src)="\/(?!\/)/.test(content)) {
+      errors.push(`Root-relative asset path detected in ${fileName} (breaks GitHub Pages subpaths; use ./)`);
+    }
+  }
+}
+
+for (const requiredFile of ['index.html', 'styles.css', 'app.js', 'local-api.js', 'favicon.svg']) {
+  if (!fs.existsSync(path.join(publicDir, requiredFile))) {
+    errors.push(`Missing frontend asset: ${requiredFile}`);
   }
 }
 

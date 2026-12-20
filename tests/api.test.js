@@ -294,6 +294,18 @@ test('Security & boundary handling: traversal, dotfiles, malformed JSON, payload
       headers: { 'X-Demo-Confirm': 'reset' },
     });
     assert.equal(disabledReset.status, 403);
+
+    // /data/seed.json served cleanly for static-fallback dev parity
+    const seedRes = await fetch(`${app.baseUrl}/data/seed.json`);
+    assert.equal(seedRes.status, 200);
+    const seedJson = await seedRes.json();
+    assert.equal(seedJson.meta.synthetic, true);
+
+    // Internal server source and manifest blocked even when dist/ root is used
+    const serverBlocked = await rawHttpGet(app.baseUrl, '/server/app.js');
+    assert.equal(serverBlocked.status, 403);
+    const manifestBlocked = await rawHttpGet(app.baseUrl, '/manifest.json');
+    assert.equal(manifestBlocked.status, 403);
   } finally {
     await app.close();
   }

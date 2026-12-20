@@ -33,6 +33,23 @@ if (!(js.headers.get('content-type') || '').includes('javascript')) {
 }
 checks.push('GET /app.js (200)');
 
+const localApi = await assertFetch('/local-api.js');
+if (!(localApi.headers.get('content-type') || '').includes('javascript')) {
+  throw new Error('local-api.js returned wrong Content-Type');
+}
+checks.push('GET /local-api.js (200)');
+
+const seedRes = await assertFetch('/data/seed.json');
+const seedJson = await seedRes.json();
+if (!seedJson?.meta?.synthetic) {
+  throw new Error('seed.json missing synthetic metadata');
+}
+checks.push('GET /data/seed.json (200 + synthetic)');
+
+const blockedServer = await assertFetch('/server/app.js', 403);
+await blockedServer.text();
+checks.push('GET /server/app.js (403 blocked)');
+
 const healthRes = await assertFetch('/api/health');
 const health = await healthRes.json();
 if (health.status !== 'ok' || health.synthetic !== true) {

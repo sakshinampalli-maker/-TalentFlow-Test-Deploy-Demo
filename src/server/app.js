@@ -170,7 +170,7 @@ function enrichCandidate(candidate, state) {
   };
 }
 
-function serveStatic(res, publicDir, pathname) {
+function serveStatic(res, publicDir, pathname, seedPath = null) {
   let decoded;
   try {
     decoded = decodeURIComponent(pathname);
@@ -179,8 +179,29 @@ function serveStatic(res, publicDir, pathname) {
     return;
   }
 
-  if (decoded.includes('\0') || decoded.split('/').some((part) => part.startsWith('.'))) {
+  const segments = decoded.split('/').filter(Boolean);
+  if (decoded.includes('\0') || segments.some((part) => part.startsWith('.'))) {
     sendJson(res, 403, { error: { code: 'FORBIDDEN_PATH', message: 'Access to hidden paths is forbidden.' } });
+    return;
+  }
+
+  // Prevent exposing backend server source or build manifest when dist/ root is used as publicDir.
+  if (segments[0] === 'server' || (segments.length === 1 && segments[0] === 'manifest.json')) {
+    sendJson(res, 403, { error: { code: 'FORBIDDEN_PATH', message: 'Access to internal server files is forbidden.' } });
+    return;
+  }
+
+  // Allow static fallback module to read ./data/seed.json in both dev (src/data) and dist (dist/data).
+  if (decoded === '/data/seed.json' && seedPath && fs.existsSync(seedPath)) {
+    const seedContent = fs.readFileSync(seedPath);
+    const seedEtag = `"${crypto.createHash('sha256').update(seedContent).digest('hex').slice(0, 16)}"`;
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      ETag: seedEtag,
+      'Content-Length': seedContent.length,
+    });
+    res.end(seedContent);
     return;
   }
 
@@ -261,7 +282,7 @@ export function createTalentFlowServer({
           sendJson(res, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: `Method ${method} not allowed.` } });
           return;
         }
-        serveStatic(res, publicDir, pathname);
+        serveStatic(res, publicDir, pathname, seedPath);
         return;
       }
 

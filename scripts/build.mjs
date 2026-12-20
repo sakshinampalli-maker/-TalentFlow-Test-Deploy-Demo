@@ -1,3 +1,4 @@
+
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -16,33 +17,50 @@ function sha256(buffer) {
 }
 
 function collectFiles(dir, baseDir = dir) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
   const files = [];
-  for (const entry of entries) {
+
+  if (!fs.existsSync(dir)) return files;
+
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
+
     if (entry.isDirectory()) {
       files.push(...collectFiles(full, baseDir));
     } else if (entry.isFile()) {
       files.push(path.relative(baseDir, full).replace(/\\/g, '/'));
     }
   }
+
   return files.sort();
 }
 
-// Clean dist/ deterministically before copying
 fs.rmSync(distDir, { recursive: true, force: true });
 fs.mkdirSync(distDir, { recursive: true });
 
-for (const subdir of ['public', 'server', 'data']) {
+const publicDir = path.join(srcDir, 'public');
+
+if (!fs.existsSync(path.join(publicDir, 'index.html'))) {
+  throw new Error('src/public/index.html not found');
+}
+
+// Copy frontend to dist root so dist/ can be deployed directly to GitHub Pages
+fs.cpSync(publicDir, distDir, { recursive: true });
+
+// Disable Jekyll processing on GitHub Pages
+fs.writeFileSync(path.join(distDir, '.nojekyll'), '', 'utf8');
+
+for (const subdir of ['server', 'data']) {
   const from = path.join(srcDir, subdir);
-  const to = path.join(distDir, subdir);
-  fs.cpSync(from, to, { recursive: true });
+  if (fs.existsSync(from)) {
+    fs.cpSync(from, path.join(distDir, subdir), { recursive: true });
+  }
 }
 
 const files = collectFiles(distDir);
+
 const artifacts = files.map((relPath) => {
-  const fullPath = path.join(distDir, relPath);
-  const buf = fs.readFileSync(fullPath);
+  const buf = fs.readFileSync(path.join(distDir, relPath));
+
   return {
     path: relPath,
     bytes: buf.length,
@@ -58,12 +76,14 @@ const manifest = {
   nodeVersion: process.version,
   externalRuntimeDependencies: 0,
   totalFiles: artifacts.length,
-  totalBytes: artifacts.reduce((acc, item) => acc + item.bytes, 0),
+  totalBytes: artifacts.reduce((sum, item) => sum + item.bytes, 0),
   artifacts,
 };
 
-fs.writeFileSync(path.join(distDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-
-console.log(
-  `Built ${manifest.name} v${manifest.version} -> dist/ (${manifest.totalFiles} files, ${manifest.totalBytes} bytes, 0 external deps)`
+fs.writeFileSync(
+  path.join(distDir, 'manifest.json'),
+  JSON.stringify(manifest, null, 2) + '\n',
+  'utf8'
 );
+
+console.log(`Build complete: ${manifest.totalFiles} files`);
